@@ -1,17 +1,19 @@
 import { TYPES } from './intrebari.js';
 import { TYPES8 } from './clasa8.js';
 import { ANALIZA } from './analiza.js';
+import { BAC2 } from './bac.js';
 import { formula, isFormula } from './formule.js';
 import { drawing } from './desen.js';
 import { answer, choose, dayKey, streak, DONE } from './plan.js';
+import { musicOff, musicOn, play } from './sunet.js';
 import { face } from './fata.js';
 
 const $ = s => document.querySelector(s), view = $('#view');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const by = Object.fromEntries([...TYPES, ...ANALIZA, ...TYPES8].map(t => [t.id, t]));
+const by = Object.fromEntries([...TYPES, ...ANALIZA, ...BAC2, ...TYPES8].map(t => [t.id, t]));
 // Două examene, fiecare cu întrebările și capitolele lui. „first” e ordinea primelor întrebări: ușoare și variate.
 const EXAMS = {
-  bac: { name: 'Bacalaureat', info: 'Clasa a XII-a, mate-info', types: [...ANALIZA, ...TYPES], first: ['radacini', 'd-polinom', 'det2', 'i-definita', 'comb'] },
+  bac: { name: 'Bacalaureat', info: 'Clasa a XII-a, mate-info', types: [...ANALIZA, ...TYPES, ...BAC2], first: ['radacini', 'd-polinom', 'det2', 'i-definita', 'comb'] },
   en: { name: 'Evaluarea Națională', info: 'Clasa a VIII-a', types: TYPES8, first: ['e-ordine', 'e-procent', 'g-triunghi', 'e-radical', 'e-functie'] },
 };
 let groups, ORDER;
@@ -27,6 +29,7 @@ let D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch { /* se ia de la
 D = { t: {}, days: {}, ...(D || {}) };
 if (!EXAMS[D.mod] && Object.keys(D.t).length) D.mod = 'bac'; // cine a început înainte să existe alegerea
 if (EXAMS[D.mod]) use(D.mod);
+const sound = k => { if (D.snd !== 0) play(k); }; // D.snd: 0 = oprite; D.muz: 1 = pornită
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { $('#warn').hidden = false; } };
 let run = null, calmTimer; // run: { ids, loop, queue: [{ id, again }], now, q, picked, right, total, wrong }
 
@@ -45,6 +48,7 @@ function home() {
   show(`<div class="stack home">${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : seen ? 'Bine ai revenit.' : 'Începem?'}</h1>
     <p>${did ? `${plural(did, 'O întrebare', 'întrebări')} azi` : due ? `Azi ${due === 1 ? 'revine' : 'revin'} ${plural(due, 'un tip de întrebare', 'tipuri de întrebări')}` : 'O întrebare durează sub 30 de secunde'}${n > 1 ? `, ${n} zile la rând` : ''}.</p>
     <button class="btn" data-act="start">${did ? 'Continuă' : 'Începe'}</button>
+    <div class="audio"><button data-act="music" aria-pressed="${!!D.muz}">Muzică: <b>${D.muz ? 'pornită' : 'oprită'}</b></button><button data-act="sounds" aria-pressed="${D.snd !== 0}">Sunete: <b>${D.snd !== 0 ? 'pornite' : 'oprite'}</b></button></div>
     <nav class="menu"><button data-act="chapters"><b>Alege un capitol</b><span class="dim small">Exersezi doar ce vrei tu</span></button>
     <button data-act="mistakes" ${bad ? '' : 'disabled'}><b>Greșelile mele</b><span class="dim small">${bad ? plural(bad, 'Un tip de reluat', 'tipuri de reluat') : 'Nimic de reluat acum'}</span></button>
     <button data-act="progress"><b>Progresul meu</b><span class="dim small">${plural(ORDER.filter(i => D.t[i]?.s >= DONE).length, 'Un tip învățat', 'tipuri învățate')} din ${ORDER.length}</span></button>
@@ -83,6 +87,7 @@ function draw() {
     <div class="stack${q.fig ? ' withfig' : ''}"><div id="face">${face(done && !ok ? 'speriat' : 'calm')}</div>
     <h1 class="ask">${now.again ? 'Încă o dată. ' : ''}${esc(q.ask).replace(/ ([=∥]) /g, '\u00a0$1\u00a0').replace(/(\d) (cm|lei|kg)/g, '$1\u00a0$2')}</h1>
     ${q.fig ? drawing(q.fig) : ''}${q.math ? `<div class="math">${isFormula(q.math) ? formula(q.math) : esc(q.math)}</div>` : ''}${q.sys ? `<div class="sys math">${q.sys.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
+    ${q.tab ? `<table>${q.tab.map(l => `<tr>${l.map((c, i) => `<${i ? 'td' : 'th'}>${esc(c)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>` : ''}
     ${q.mat ? `<div class="mat math" style="grid-template-columns:repeat(${q.mat[0].length},auto)">${q.mat.flat().map(cell).join('')}</div>` : ''}
     <div class="opts${q.opts.every(o => o.length < 9) ? ' two' : ''}">${q.order.map(k => `<button data-act="pick" data-k="${k}" ${done ? 'disabled' : ''} class="${!done ? '' : k === 0 ? 'right' : k === picked ? 'wrong' : 'off'}">${done && (k === 0 || k === picked) ? `<b aria-hidden="true">${k === 0 ? '✓' : '✗'}</b>` : ''}<span>${esc(q.opts[k])}</span></button>`).join('')}</div>
     <div id="fb" aria-live="polite">${done ? `<p><b>${ok ? 'Corect.' : 'Nu-i nimic, revine.'}</b> ${esc(q.why)}</p>${n === GOAL ? `<p class="reached"><b>${GOAL} întrebări azi, obiectiv atins.</b> Poți continua cât vrei.</p>` : ''}<button class="btn" data-act="next">Mai departe</button>` : ''}</div></div>`;
@@ -99,7 +104,7 @@ function choosePick(k) {
     if (run.loop && run.queue.length < BACK && run.ids.length > 1) fill(), run.queue = run.queue.filter(x => x.id !== id);
     run.queue.splice(BACK, 0, { id, again: true });
   }
-  D.days[day] = (D.days[day] || 0) + 1; save(); draw(); $('[data-act=next]').focus({ preventScroll: true }); $('#fb').scrollIntoView({ block: 'nearest' });
+  D.days[day] = (D.days[day] || 0) + 1; sound(D.days[day] === GOAL ? 'obiectiv' : ok ? 'corect' : 'gresit'); save(); draw(); $('[data-act=next]').focus({ preventScroll: true }); $('#fb').scrollIntoView({ block: 'nearest' });
 }
 function finish() {
   if (!run.total) return leave();
@@ -113,12 +118,16 @@ function finish() {
 const enter = f => { if (!history.state?.in) history.pushState({ in: true }, ''); f(); };
 const leave = () => history.state?.in ? history.back() : home();
 addEventListener('popstate', home);
+// Comutatoarele se redesenează pe loc, fără să sară pagina.
+const flip = b => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); return on; };
 const acts = {
+  music: b => { D.muz = flip(b) ? 1 : 0; b.querySelector('b').textContent = D.muz ? 'pornită' : 'oprită'; D.muz ? musicOn() : musicOff(); save(); },
+  sounds: b => { D.snd = flip(b) ? 1 : 0; b.querySelector('b').textContent = D.snd ? 'pornite' : 'oprite'; sound('corect'); save(); },
   home: leave, next, stop: finish, pick: b => choosePick(Number(b.dataset.k)),
   start: () => enter(() => start()), exams: () => enter(exams), exam: b => exam(b.dataset.k), chapters: () => enter(chapters), progress: () => enter(progress),
   chapter: b => start(groups[Number(b.dataset.k)]), mistakes: () => enter(() => start(mistakes(), false)),
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (D.muz && b.dataset.act !== 'music') musicOn(); if (b.dataset.act !== 'pick' && b.dataset.act !== 'sounds') sound('apasa'); acts[b.dataset.act](b); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('.menu [data-act=progress]')) home(); }); // altă zi, alt salut
 if (history.state?.in) history.replaceState(null, '');
 home();

@@ -1,6 +1,7 @@
 // Evaluarea Națională, clasa a VIII-a: Subiectul I (calcul) și Subiectul II (geometrie cu figură).
 // Aceleași reguli ca în intrebari.js: opts[0] e corect, „t” spune testelor cum verifică pe altă cale.
 import { R, pick, nz, N, P, sum, TYPES as BAC } from './intrebari.js';
+import { sup } from './formule.js';
 const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a), lcm = (a, b) => a * b / gcd(a, b);
 const fr = (a, b) => { const g = gcd(a, b); return b / g === 1 ? N(a / g) : `${N(a / g)}/${b / g}`; };
 const lei = n => `${N(n)} ${Number.isInteger(n) && n % 100 < 20 && n % 100 > 0 || n === 0 || !Number.isInteger(n) ? '' : 'de '}lei`;
@@ -11,6 +12,10 @@ function va(c, wrong, f = N, pos = true) { // variante numerice diferite, comple
 }
 const cm = n => `${N(n)} cm`, cm2 = n => `${N(n)} cm²`, cm3 = n => `${N(n)} cm³`, gr = n => `${N(n)}°`;
 const rad = d => d * Math.PI / 180, pol = (r, d, [x, y] = [0, 0]) => [x + r * Math.cos(rad(d)), y + r * Math.sin(rad(d))];
+// Ajutoare pentru verificare: π din poligoane cu multe laturi, volum de rotație prin regula lui Simpson.
+const PI2 = 2e6 * Math.tan(Math.PI / 2e6), rot = (r, h) => h * PI2 / 6 * (r(0) ** 2 + 4 * r(h / 2) ** 2 + r(h) ** 2);
+const cubFig = red => { const p = {}; for (const [n, x, y] of [['A', 0, 0], ['B', 1, 0], ['C', 1, 1], ['D', 0, 1]]) { p[n] = [10 * x + 4.5 * y, 3.5 * y]; p[n + '′'] = [10 * x + 4.5 * y, 3.5 * y + 10]; }
+  return { p, s: ['AB', 'BC', 'A′B′', 'B′C′', 'C′D′', 'D′A′', 'AA′', 'BB′', 'CC′'], dash: ['CD', 'DA', 'DD′'], red, at: { D: [-.9, -.4], 'B′': [1.1, .6] } }; };
 const TRI = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15]];
 const again = (id, name) => ({ ...BAC.find(t => t.id === id), id: 'en-' + id, cat: 'Calcul algebric', ...(name ? { name } : {}) });
 
@@ -173,8 +178,7 @@ export const TYPES8 = [
   /* ---------- Geometrie în spațiu ---------- */
   { id: 'g-cub', cat: 'Geometrie în spațiu', name: 'Unghiul a două drepte în cub', make() {
     const [d, e, v] = pick([['AC', 'DD′', 90], ['AB', 'CC′', 90], ['AC', 'B′D′', 90], ['AB′', 'CD', 45], ['AD′', 'BC', 45], ['AC', 'A′B′', 45], ['BC′', 'A′D′', 45], ['AB′', 'BC′', 60], ['A′B', 'AC', 60], ['AD′', 'AC', 60], ['AB′', 'CD′', 90]]);
-    const p = {}, z = [['A', 0, 0], ['B', 1, 0], ['C', 1, 1], ['D', 0, 1]]; for (const [n, x, y] of z) { p[n] = [10 * x + 4.5 * y, 3.5 * y]; p[n + '′'] = [10 * x + 4.5 * y, 3.5 * y + 10]; }
-    return { ask: `ABCDA′B′C′D′ este cub. Măsura unghiului dreptelor ${d} și ${e} este:`, fig: { p, s: ['AB', 'BC', 'A′B′', 'B′C′', 'C′D′', 'D′A′', 'AA′', 'BB′', 'CC′'], dash: ['CD', 'DA', 'DD′'], red: [d, e], at: { D: [-.9, -.4], 'B′': [1.1, .6] } }, opts: [v, ...[30, 45, 60, 90].filter(x => x !== v)].map(gr),
+    return { ask: `ABCDA′B′C′D′ este cub. Măsura unghiului dreptelor ${d} și ${e} este:`, fig: cubFig([d, e]), opts: [v, ...[30, 45, 60, 90].filter(x => x !== v)].map(gr),
       why: v === 90 ? 'Muți una dintre drepte paralel, până se întâlnesc: formează un unghi drept.' : v === 45 ? 'Muți latura paralel, lângă diagonala feței. Diagonala unui pătrat face 45° cu latura.' : 'Muți o diagonală paralel. Apare un triunghi cu toate laturile diagonale de față, deci echilateral.', t: { cub: [d, e] } };
   } },
   { id: 'g-volume', cat: 'Geometrie în spațiu', name: 'Arii și volume', make() {
@@ -184,5 +188,178 @@ export const TYPES8 = [
       { ask: `Aria totală a unui cub cu muchia de ${a} cm este:`, opts: va(6 * a * a, [4 * a * a, a ** 3, 12 * a, a * a], cm2), why: `Cubul are 6 fețe, fiecare cu aria ${a * a} cm².`, t: { num: `2*(${a}*${a}+${a}*${a}+${a}*${a})` } },
       { ask: `Un paralelipiped dreptunghic are dimensiunile ${a} cm, ${b} cm și ${c} cm. Volumul este:`, opts: va(a * b * c, [a + b + c, 2 * (a * b + b * c + a * c), a * b + c], cm3), why: `Înmulțești cele trei dimensiuni: ${a} · ${b} · ${c}.`, t: { num: `${a}*${b}*${c}` } },
       { ask: `O piramidă are aria bazei de ${3 * a} cm² și înălțimea de ${c} cm. Volumul este:`, opts: va(a * c, [3 * a * c, 1.5 * a * c, 3 * a + c], cm3), why: `Aria bazei ori înălțimea, supra 3: ${3 * a} · ${c} : 3 = ${a * c}.`, t: { num: `${3 * a}*${c}/3` } }]);
+  } },
+  /* ---------- Completări după programa oficială EN 2027 (ordinul 5.757/2026) ---------- */
+  { id: 'e-multimi', cat: 'Numere', name: 'Operații cu mulțimi', make() {
+    const a = R(1, 4), k = R(2, 3), A = [0, 1, 2, 3].map(i => a + i), B = [0, 1, 2].map(i => a + k + i), op = pick(['∪', '∩', '\\']);
+    const f = l => `{${l.join(', ')}}`, U = [...new Set([...A, ...B])], I = A.filter(x => B.includes(x)), dif = A.filter(x => !B.includes(x)), dif2 = B.filter(x => !A.includes(x)), v = { '∪': U, '∩': I, '\\': dif };
+    return { ask: `Dacă A = ${f(A)} și B = ${f(B)}, atunci A ${op} B este:`, opts: uniq([f(v[op]), f(U), f(I), f(dif), f(dif2), f(B)]), why: { '∪': 'Reuniunea are toate elementele, fiecare scris o singură dată.', '∩': 'Intersecția are doar elementele care apar în ambele mulțimi.', '\\': 'Diferența A \\ B are elementele din A care nu sunt în B.' }[op],
+      t: { ok: s => { const S = s.match(/\d+/g).map(Number); for (let x = 0; x < 30; x++) { const i = A.includes(x), j = B.includes(x); if (S.includes(x) !== (op === '∪' ? i || j : op === '∩' ? i && j : i && !j)) return false; } return true; } } };
+  } },
+  { id: 'e-puteri', cat: 'Numere', name: 'Reguli de calcul cu puteri', make() {
+    const a = pick([2, 3, 5, 7]), m = R(3, 6), n = R(2, m - 1), p = k => k === 1 ? `${a}` : `${a}${sup(k)}`, o = R(0, 2);
+    const [math, v, w, y] = [[`${p(m)} · ${p(n)}`, m + n, [m * n, m - n, m + n + 1], 'La înmulțire aduni exponenții'], [`${p(m)} : ${p(n)}`, m - n, [m + n, m * n, m - n + 1], 'La împărțire scazi exponenții'], [`(${p(m)})${sup(n)}`, m * n, [m + n, m - n, m * n + 1], 'La puterea unei puteri înmulțești exponenții']][o];
+    return { ask: 'Rezultatul calculului este:', math, opts: uniq([v, ...w, v + 2, v + 3].map(p)), why: `${y}: ${m} ${'+−·'[o]} ${n} = ${v}. Baza rămâne ${a}.`, t: { num: [`(${a}^${m})*(${a}^${n})`, `(${a}^${m})/(${a}^${n})`, `(${a}^${m})^${n}`][o] } };
+  } },
+  { id: 'e-prime', cat: 'Numere', name: 'Numere prime', make() {
+    const c = [51, 57, 87, 91, 39, 69, 77, 49, 93, 63].sort(() => Math.random() - .5).slice(0, 3), d = n => { let i = 2; while (n % i) i++; return i; };
+    return { ask: 'Care dintre numere este prim?', opts: [pick([29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]), ...c].map(N), why: `Celelalte au divizori: ${c.map(n => `${n} = ${d(n)} · ${n / d(n)}`).join(', ')}.`, t: { ok: s => { let k = 0; for (let i = 1; i <= +s; i++) if (+s % i === 0) k++; return k === 2; } } };
+  } },
+  { id: 'e-unitati', cat: 'Numere', name: 'Unități de măsură', make() {
+    const [u, w, f, x, y] = pick([['m', 'cm', 100, 10, '1 m = 100 cm'], ['km', 'm', 1000, 100, '1 km = 1000 m'], ['m²', 'cm²', 10000, 100, '1 m² = 100 · 100 = 10 000 cm²'], ['m²', 'dm²', 100, 10, '1 m² = 10 · 10 = 100 dm²'], ['m³', 'dm³', 1000, 10, '1 m³ = 10 · 10 · 10 = 1000 dm³'], ['dm³', 'cm³', 1000, 100, '1 dm³ = 10 · 10 · 10 = 1000 cm³'], ['m³', 'litri', 1000, 100, '1 m³ = 1000 dm³, iar 1 dm³ = 1 litru'], ['ore', 'minute', 60, 100, '1 oră = 60 de minute']]), n = R(3, 9) / 2;
+    return { ask: `Transformă: ${N(n)} ${u} = ... ${w}`, opts: va(n * f, [n * x, n * f * 10, n * f / 10, n * f / 100]), why: `${y}. Înmulțești ${N(n)} cu ${f}.`, t: { num: `${n}*${f}` } };
+  } },
+  { id: 'e-ponderata', cat: 'Numere reale', name: 'Media aritmetică ponderată', make() {
+    const a = R(4, 8), d = pick([1, 2]), b = a + d, [p, q] = pick([[1, 3], [3, 1], [1, 4], [4, 1], [2, 3], [3, 2]]), v = (a * p + b * q) / (p + q);
+    return { ask: `Media ponderată a numerelor ${a} și ${b}, cu ponderile ${p} și ${q}, este:`, opts: va(v, [(a + b) / 2, a * p + b * q, (a * q + b * p) / (p + q)]), why: `(${a} · ${p} + ${b} · ${q}) : (${p} + ${q}) = ${a * p + b * q} : ${p + q} = ${N(v)}. Împarți la suma ponderilor.`, t: { f: () => { const l = [...Array(p).fill(a), ...Array(q).fill(b)]; return l.reduce((x, y) => x + y) / l.length; } } };
+  } },
+  { id: 'e-rationalizare', cat: 'Numere reale', name: 'Raționalizarea numitorului', make() {
+    const b = pick([2, 3, 5, 6, 7]), k = R(2, 5), a = k * b;
+    return { ask: 'Fracția este egală cu:', math: `frac{${a}}{√{${b}}}`, opts: [`${k}√${b}`, `${a}√${b}`, `√${b}`, `${k}`], why: `Amplifici cu √${b}: ${a}√${b}/${b} = ${k}√${b}.`, t: { f: () => a / Math.sqrt(b) } };
+  } },
+  { id: 'e-intervale', cat: 'Numere reale', name: 'Reuniunea și intersecția intervalelor', make() {
+    const a = R(-6, 0), c = a + R(1, 3), b = c + R(1, 3), d = b + R(1, 4), l = pick('[('), r = pick('])'), l2 = pick('[('), r2 = pick('])'), i = R(0, 1), I = (x, p, y, q) => `${x}${N(p)}, ${N(y)}${q}`;
+    const inn = (x, s, p, q, e) => (x > p || s === '[' && x === p) && (x < q || e === ']' && x === q), f = q => q === '(' ? '[' : q === '[' ? '(' : q === ')' ? ']' : ')';
+    return { ask: `Dacă A = ${I(l, a, b, r)} și B = ${I(l2, c, d, r2)}, atunci A ${i ? '∩' : '∪'} B este:`, opts: i ? [I(l2, c, b, r), I(l, a, d, r2), I(l, a, c, f(l2) === '(' ? ')' : ']'), I(f(l2), c, b, r)] : [I(l, a, d, r2), I(l2, c, b, r), I(f(l), a, d, r2), I(l, a, d, f(r2))], why: i ? `Partea comună merge de la ${N(c)} la ${N(b)}. Capătul rămâne deschis sau închis, cum era.` : `Împreună acoperă tot de la ${N(a)} la ${N(d)}, pentru că intervalele se suprapun.`, t: { iv: x => { const u = inn(x, l, a, b, r), v = inn(x, l2, c, d, r2); return i ? u && v : u || v; } } };
+  } },
+  { id: 'e-descompunere', cat: 'Calcul algebric', name: 'Descompunerea în factori', make() {
+    const a = R(2, 7), k = R(2, 5), g = R(0, 2);
+    if (g === 0) return { ask: 'Forma descompusă în factori este:', math: `${k}x² + ${k * a}x`, opts: [`${k}x(x + ${a})`, `${k}x(x + ${k * a})`, `${k}(x + ${a})`, `x(x + ${k * a})`], why: `Factorul comun este ${k}x: ${k}x · x + ${k}x · ${a}.`, t: { same: `${k}x² + ${k * a}x` } };
+    if (g === 1) { const m = R(0, 1), s = m ? '−' : '+', o = m ? '+' : '−', e = `x² ${s} ${2 * a}x + ${a * a}`; return { ask: 'Forma descompusă în factori este:', math: e, opts: [`(x ${s} ${a})²`, `(x ${o} ${a})²`, `(x − ${a})(x + ${a})`, `(x ${s} ${2 * a})²`], why: `${a * a} = ${a}², iar ${2 * a}x = 2 · x · ${a}, deci e pătratul unei paranteze.`, t: { same: e } }; }
+    const b = a + R(1, 3), e = `x² + ${a + b}x + ${a * b}`; return { ask: 'Forma descompusă în factori este:', math: e, opts: [`(x + ${a})(x + ${b})`, `(x − ${a})(x − ${b})`, `(x + 1)(x + ${a * b})`, `(x + ${a})(x − ${b})`], why: `Cauți două numere cu produsul ${a * b} și suma ${a + b}: ${a} și ${b}.`, t: { same: e } };
+  } },
+  { id: 'e-fractii-alg', cat: 'Calcul algebric', name: 'Simplificarea fracțiilor algebrice', make() {
+    const a = R(2, 8), g = R(0, 2), [n, d, o, y] = [[`x² − ${a * a}`, `x + ${a}`, [`x − ${a}`, `x + ${a}`, `x² − ${a}`, `x`], `x² − ${a * a} = (x − ${a})(x + ${a}).`], [`x² + ${2 * a}x + ${a * a}`, `x + ${a}`, [`x + ${a}`, `x + ${2 * a}`, `x − ${a}`, `x² + ${a}`], `Sus este (x + ${a})².`], [`x² + ${a}x`, 'x', [`x + ${a}`, `x² + ${a}`, `${a}x`, `x² + ${a}x`], `Dai factor comun x: x(x + ${a}).`]][g];
+    return { ask: 'După simplificare, fracția este egală cu:', math: `frac{${n}}{${d}}`, opts: o, why: `${y} Simplifici doar factori, nu termeni dintr-o sumă.`, t: { same: `frac{${n}}{${d}}` } };
+  } },
+  { id: 'e-sistem', cat: 'Ecuații și funcții', name: 'Sisteme de două ecuații', make() {
+    const x = R(1, 7); let y; do y = nz(-4, 7); while (y === x); const k = R(1, 3), p = (a, b) => `(${N(a)}, ${N(b)})`;
+    return { ask: 'Soluția (x, y) a sistemului este:', sys: [`${sum([[k, 'x'], [1, 'y']])} = ${N(k * x + y)}`, `x − y = ${N(x - y)}`], opts: uniq([p(x, y), p(y, x), p(x, -y), p(x + 1, y - 1), p(x + 1, y + 1)]), why: `Aduni ecuațiile și y dispare: ${k + 1}x = ${N(k * x + y + x - y)}, deci x = ${x}, apoi y = ${N(y)}.`, t: { sys: true } };
+  } },
+  { id: 'e-inecuatie', cat: 'Ecuații și funcții', name: 'Inecuații', make() {
+    const a = pick([2, 3, 4, -2, -3, -1]), s = nz(-5, 5), b = nz(-6, 6), c = a * s + b, op = pick(['≤', '<', '≥', '>']), left = /[≤<]/.test(op) === a > 0, cl = /[≤≥]/.test(op), L = c => `x ∈ (−∞, ${N(s)}${c ? ']' : ')'}`, G = c => `x ∈ ${c ? '[' : '('}${N(s)}, ∞)`;
+    return { ask: 'Mulțimea soluțiilor inecuației este:', math: `${sum([[a, 'x'], [b, '']])} ${op} ${N(c)}`, opts: left ? [L(cl), G(cl), L(!cl), G(!cl)] : [G(cl), L(cl), G(!cl), L(!cl)], why: `${sum([[a, 'x']])} ${op} ${N(c - b)}. ${a < 0 ? 'Împarți la un număr negativ, deci semnul se întoarce.' : 'Împarți la un număr pozitiv, deci semnul rămâne.'}`, t: { set: x => { const v = a * x + b; return op === '≤' ? v <= c + 1e-9 : op === '<' ? v < c - 1e-9 : op === '≥' ? v >= c - 1e-9 : v > c + 1e-9; } } };
+  } },
+  { id: 'e-gradul2', cat: 'Ecuații și funcții', name: 'Ecuația de gradul al doilea', make() {
+    const p = nz(-5, 5); let q; do q = nz(-5, 6); while (q === p || q === -p); const e = sum([[1, 'x²'], [-p - q, 'x'], [p * q, '']]), S = (a, b) => `x ∈ {${N(Math.min(a, b))}, ${N(Math.max(a, b))}}`;
+    return { ask: 'Soluțiile ecuației sunt:', math: `${e} = 0`, opts: uniq([S(p, q), S(-p, -q), S(p, -q), S(-p, q)]), why: `Produsul soluțiilor este ${N(p * q)}, iar suma este ${N(p + q)}: ${N(p)} și ${N(q)}.`, t: { eq: e } };
+  } },
+  { id: 'e-problema', cat: 'Ecuații și funcții', name: 'Probleme cu ecuații', make() {
+    const x = R(4, 15), k = R(2, 4), d = R(2, 9);
+    return pick([
+      { ask: `Suma a două numere este ${2 * x + d}, iar diferența lor este ${d}. Numărul mai mare este:`, opts: va(x + d, [x, 2 * x, x + 2 * d]), why: `Scazi diferența și împarți la 2: (${2 * x + d} − ${d}) : 2 = ${x} e numărul mic. Cel mare este ${x} + ${d}.`, t: { f: () => { for (let a = 0; ; a++) if (a - (2 * x + d - a) === d) return a; } } },
+      { ask: `Ana are de ${k} ori mai multe cărți decât Radu. Împreună au ${(k + 1) * x}. Câte cărți are Radu?`, opts: va(x, [k * x, (k + 1) * x / 2, x + k].filter(Number.isInteger)), why: `Radu are x, Ana ${k}x, deci ${k + 1}x = ${(k + 1) * x} și x = ${x}.`, t: { f: () => { for (let a = 0; ; a++) if (a + k * a === (k + 1) * x) return a; } } },
+      { ask: `Mă gândesc la un număr. Îl înmulțesc cu ${k}, adun ${d} și obțin ${k * x + d}. Numărul este:`, opts: va(x, [k * x, x + d, k * x + d - k]), why: `Mergi invers: ${k * x + d} − ${d} = ${k * x}, apoi ${k * x} : ${k} = ${x}.`, t: { f: () => { for (let a = 0; ; a++) if (a * k + d === k * x + d) return a; } } }]);
+  } },
+  { id: 'e-distanta', cat: 'Ecuații și funcții', name: 'Distanța dintre două puncte', make() {
+    const [p, q, d] = pick([[3, 4, 5], [4, 3, 5], [6, 8, 10], [8, 6, 10], [5, 12, 13]]), a = R(-4, 3), b = R(-4, 3), s = pick([1, -1]);
+    return { ask: `Distanța dintre punctele A(${N(a)}, ${N(b)}) și B(${N(a + p)}, ${N(b + s * q)}) este:`, opts: va(d, [p + q, d * d, q - p]), why: `Diferențele sunt ${p} și ${q}. Din Pitagora: √(${p * p} + ${q * q}) = √${d * d} = ${d}.`, t: { f: () => Math.hypot(a + p - a, b + s * q - b) } };
+  } },
+  { id: 'e-diagrama', cat: 'Date și diagrame', name: 'Citirea unei diagrame', make() {
+    const Z = ['Lu', 'Ma', 'Mi', 'Jo', 'Vi'], v = []; while (v.length < 5) { const x = R(1, 9); if (!v.includes(x)) v.push(x); } const bars = Z.map((z, i) => [z, v[i]]), i = R(0, 3), j = i + 1, M = Math.max(...v), m = Math.min(...v), T = v.reduce((a, b) => a + b);
+    return pick([
+      { ask: `Diagrama arată câte cărți s-au împrumutat în fiecare zi. Câte s-au împrumutat ${['luni și marți', 'marți și miercuri', 'miercuri și joi', 'joi și vineri'][i]}, în total?`, fig: { bars }, opts: va(v[i] + v[j], [Math.max(v[i], v[j]), Math.abs(v[i] - v[j]), v[i] + v[j] - 2]), why: `Citești înălțimea celor două coloane: ${v[i]} + ${v[j]} = ${v[i] + v[j]}.`, t: { f: q => q.fig.bars[i][1] + q.fig.bars[j][1] } },
+      { ask: 'Diagrama arată câte cărți s-au împrumutat în fiecare zi. Cu cât este mai mare cea mai înaltă coloană decât cea mai mică?', fig: { bars }, opts: va(M - m, [M, m, M + m]), why: `Cea mai mare valoare este ${M}, cea mai mică ${m}: ${M} − ${m} = ${M - m}.`, t: { f: q => { const l = q.fig.bars.map(b => b[1]).sort((a, b) => a - b); return l[4] - l[0]; } } },
+      { ask: 'Diagrama arată câte cărți s-au împrumutat în fiecare zi. Câte s-au împrumutat în toată săptămâna?', fig: { bars }, opts: va(T, [T - v[4], T + 2, T - 1]), why: `Aduni toate coloanele: ${v.join(' + ')} = ${T}.`, t: { f: q => q.fig.bars.reduce((s, b) => s + b[1], 0) } }]);
+  } },
+  { id: 'e-tabel', cat: 'Date și diagrame', name: 'Citirea unui tabel', make() {
+    const g = [6, 7, 8, 9, 10], n = g.map(() => R(1, 7)), k = pick([7, 8, 9]), T = n.reduce((a, b) => a + b), c = n.filter((_, i) => g[i] >= k).reduce((a, b) => a + b);
+    return R(0, 1) ? { ask: `Tabelul arată notele la un test. Câți elevi au luat cel puțin nota ${k}?`, tab: [['Nota', ...g], ['Elevi', ...n]], opts: va(c, [c - n[g.indexOf(k)], T - c, T]), why: `„Cel puțin ${k}” include și nota ${k}: ${n.filter((_, i) => g[i] >= k).join(' + ')} = ${c}.`, t: { f: q => { let s = 0; q.tab[0].forEach((x, i) => { if (i && x >= k) s += q.tab[1][i]; }); return s; } } }
+      : { ask: 'Tabelul arată notele la un test. Câți elevi au dat testul?', tab: [['Nota', ...g], ['Elevi', ...n]], opts: va(T, [5, 40, T - n[0]]), why: `Aduni rândul cu elevi: ${n.join(' + ')} = ${T}. Notele nu se adună.`, t: { f: q => q.tab[1].slice(1).reduce((a, b) => a + b) } };
+  } },
+  { id: 'g-unghiuri', cat: 'Unghiuri și triunghiuri', name: 'Complement, suplement, bisectoare', make() {
+    const a = 2 * R(6, 42), k = R(0, 2);
+    return [{ ask: `Complementul unghiului de ${a}° are măsura de:`, opts: va(90 - a, [180 - a, 360 - a, a], gr), why: `Două unghiuri complementare au suma 90°: 90° − ${a}°.`, t: { f: () => { for (let x = 0; ; x++) if (x + a === 90) return x; } } },
+      { ask: `Suplementul unghiului de ${a}° are măsura de:`, opts: va(180 - a, [90 - a, 360 - a, a], gr), why: `Două unghiuri suplementare au suma 180°: 180° − ${a}°.`, t: { f: () => { for (let x = 0; ; x++) if (x + a === 180) return x; } } },
+      { ask: `Semidreapta OC este bisectoarea unghiului AOB, iar ∢AOB = ${a}°. Măsura unghiului AOC este:`, opts: va(a / 2, [a, 2 * a, 90 - a / 2], gr), why: `Bisectoarea împarte unghiul în două părți egale: ${a}° : 2.`, t: { f: () => { for (let x = 0; ; x++) if (x + x === a) return x; } } }][k];
+  } },
+  { id: 'g-exterior', cat: 'Unghiuri și triunghiuri', name: 'Unghiul exterior', make() {
+    const a = 5 * R(8, 14), b = 5 * R(8, 13), c = 180 - a - b, C = [10, 0], A = pol(10 * Math.sin(rad(c)) / Math.sin(rad(a)), b);
+    return { ask: `În triunghiul ABC, ∢A = ${a}° și ∢B = ${b}°. Măsura unghiului exterior ACD este:`, fig: { p: { A, B: [0, 0], C, D: [15, 0] }, s: ['AB', 'BD', 'CA'], arc: [['BAC', gr(a)], ['ABC', gr(b)]] }, opts: va(a + b, [c, 180 - a, 180 - b, 90], gr), why: `Unghiul exterior este suma celor două unghiuri interioare nealăturate: ${a}° + ${b}°.`, t: { ang: 'ACD' } };
+  } },
+  { id: 'g-mediana', cat: 'Unghiuri și triunghiuri', name: 'Triunghiul dreptunghic: mediana și unghiul de 30°', make() {
+    const c = 2 * R(3, 12);
+    if (R(0, 1)) { const p = { A: [0, 0], B: [c * .8, 0], C: [0, c * .6], M: [c * .4, c * .3] }; return { ask: `Triunghiul ABC are ∢A = 90° și BC = ${c} cm. M este mijlocul lui BC. Lungimea medianei AM este:`, fig: { p, s: ['AB', 'BC', 'CA', 'AM'], right: ['BAC'] }, opts: va(c / 2, [c, c / 4, c / 3].filter(x => x * 2 % 1 === 0), cm), why: `Mediana dusă la ipotenuză este jumătate din ipotenuză: ${c} : 2.`, t: { dist: 'AM' } }; }
+    return { ask: `Triunghiul ABC are ∢A = 90°, ∢B = 30° și BC = ${c} cm. Lungimea catetei AC este:`, fig: { p: { A: [0, 0], B: [c * Math.cos(rad(30)), 0], C: [0, c / 2] }, s: ['AB', 'BC', 'CA'], right: ['BAC'], arc: [['ABC', '30°']], len: [['BC', cm(c)]] }, opts: va(c / 2, [c, c / 4, 2 * c].filter(x => x * 2 % 1 === 0), cm), why: `Cateta opusă unghiului de 30° este jumătate din ipotenuză: ${c} : 2.`, t: { dist: 'AC' } };
+  } },
+  { id: 'g-inaltime', cat: 'Unghiuri și triunghiuri', name: 'Teorema înălțimii și a catetei', make() {
+    if (R(0, 1)) { const [m, n, h] = pick([[4, 9, 6], [2, 8, 4], [9, 16, 12], [3, 12, 6], [4, 16, 8]]); return { ask: `Triunghiul ABC are ∢A = 90° și înălțimea AD. BD = ${m} cm și DC = ${n} cm. Lungimea înălțimii AD este:`, fig: { p: { A: [m, h], B: [0, 0], C: [m + n, 0], D: [m, 0] }, s: ['AB', 'BC', 'CA', 'AD'], right: ['BAC', 'ADC'], len: [['BD', N(m)], ['DC', N(n)]] }, opts: va(h, [(m + n) / 2, m * n, m + n], cm), why: `AD² = BD · DC = ${m} · ${n} = ${m * n}, deci AD = ${h}.`, t: { dist: 'AD' } }; }
+    const [m, c, b] = pick([[4, 9, 6], [2, 8, 4], [9, 25, 15], [4, 25, 10], [3, 12, 6], [9, 16, 12]]), h = Math.sqrt(m * (c - m)); return { ask: `Triunghiul ABC are ∢A = 90° și înălțimea AD. BD = ${m} cm și BC = ${c} cm. Lungimea catetei AB este:`, fig: { p: { A: [m, h], B: [0, 0], C: [c, 0], D: [m, 0] }, s: ['AB', 'BC', 'CA', 'AD'], right: ['BAC', 'ADC'] }, opts: va(b, [m * c, c - m, (m + c) / 2], cm), why: `AB² = BD · BC = ${m} · ${c} = ${m * c}, deci AB = ${b}.`, t: { dist: 'AB' } };
+  } },
+  { id: 'g-asemenea', cat: 'Unghiuri și triunghiuri', name: 'Triunghiuri asemenea', make() {
+    const k = R(2, 4), b = k * R(3, 6), h = 2 * k, A = [b * .3, h], M = [A[0] * (1 - 1 / k), h * (1 - 1 / k)], Q = [A[0] + (b - A[0]) / k, M[1]], S = b * h / 2, p = { A, B: [0, 0], C: [b, 0], M, N: Q }, s = ['AB', 'BC', 'CA', 'MN'];
+    return R(0, 1) ? { ask: `În triunghiul ABC, MN ∥ BC, AB = ${k} · AM și BC = ${b} cm. Lungimea segmentului MN este:`, fig: { p, s }, opts: va(b / k, [b, b - k, b * k], cm), why: `Triunghiurile AMN și ABC sunt asemenea, cu raportul 1/${k}: ${b} : ${k} = ${b / k}.`, t: { dist: 'MN' } }
+      : { ask: `În triunghiul ABC, MN ∥ BC și AB = ${k} · AM. Aria triunghiului ABC este ${S} cm². Aria triunghiului AMN este:`, fig: { p, s }, opts: va(S / k / k, [S / k, S - S / k, S], cm2), why: `Raportul ariilor este pătratul raportului de asemănare: ${S} : ${k * k} = ${N(S / k / k)}.`, t: { area: 'AMN' } };
+  } },
+  { id: 'g-greutate', cat: 'Unghiuri și triunghiuri', name: 'Centrul de greutate', make() {
+    const m = 3 * R(2, 7), w = m * .7, k = R(0, 2), p = { A: [0, m], B: [-w, -1], C: [w, 1], M: [0, 0], G: [0, m / 3] }, fig = { p, s: ['AB', 'BC', 'CA', 'AM'], dots: ['G'], at: { G: [1, 0] } };
+    return [{ ask: `G este centrul de greutate al triunghiului ABC, iar mediana AM are ${m} cm. Lungimea lui AG este:`, fig, opts: va(2 * m / 3, [m / 3, m / 2, m], cm), why: `G este la două treimi de vârf: 2/3 din ${m}.`, t: { dist: 'AG' } }, { ask: `G este centrul de greutate al triunghiului ABC, iar mediana AM are ${m} cm. Lungimea lui GM este:`, fig, opts: va(m / 3, [2 * m / 3, m / 2, m], cm), why: `G este la o treime de latură: ${m} : 3.`, t: { dist: 'GM' } }, { ask: `G este centrul de greutate al triunghiului ABC și GM = ${m / 3} cm. Lungimea medianei AM este:`, fig, opts: va(m, [2 * m / 3, m / 6, m / 3 + 3].filter(Number.isInteger), cm), why: `GM este o treime din mediană: 3 · ${m / 3} = ${m}.`, t: { dist: 'AM' } }][k];
+  } },
+  { id: 'g-regulate', cat: 'Patrulatere și cerc', name: 'Triunghi echilateral, pătrat, hexagon', make() {
+    const l = 2 * R(1, 6), r3 = k => (k === 1 ? '' : N(k)) + '√3', r2 = k => (k === 1 ? '' : N(k)) + '√2', k = R(0, 3), T = { A: [l / 2, l * Math.sqrt(3) / 2], B: [0, 0], C: [l, 0], D: [l / 2, 0] }, Q = { A: [0, 0], B: [l, 0], C: [l, l], D: [0, l] }, H = Object.fromEntries([...'ABCDEF'].map((n, i) => [n, pol(l, 60 * i)])), u = x => x + ' cm', u2 = x => x + ' cm²';
+    return [{ ask: `Triunghiul ABC este echilateral, cu latura de ${l} cm. Înălțimea AD are lungimea:`, fig: { p: T, s: ['AB', 'BC', 'CA', 'AD'], right: ['ADC'] }, opts: uniq([r3(l / 2), r3(l), N(l / 2), r2(l / 2)]).map(u), why: `Înălțimea este l√3/2: ${l}√3/2 = ${r3(l / 2)}.`, t: { dist: 'AD' } },
+      { ask: `Triunghiul ABC este echilateral, cu latura de ${l} cm. Aria este:`, fig: { p: { A: T.A, B: T.B, C: T.C }, s: ['AB', 'BC', 'CA'] }, opts: uniq([r3(l * l / 4), r3(l * l / 2), r3(l * l), N(l * l / 2)]).map(u2), why: `Aria este l²√3/4: ${l * l}√3/4 = ${r3(l * l / 4)}.`, t: { area: 'ABC' } },
+      { ask: `ABCD este pătrat cu latura de ${l} cm. Diagonala AC are lungimea:`, fig: { p: Q, s: ['AB', 'BC', 'CD', 'DA', 'AC'] }, opts: uniq([r2(l), N(2 * l), r3(l), r2(2 * l)]).map(u), why: `Diagonala pătratului este l√2, din Pitagora: ${l}² + ${l}² = 2 · ${l}².`, t: { dist: 'AC' } },
+      { ask: `ABCDEF este hexagon regulat cu latura de ${l} cm. Aria este:`, fig: { p: H, s: ['AB', 'BC', 'CD', 'DE', 'EF', 'FA'], dash: ['AD', 'BE', 'CF'] }, opts: uniq([r3(1.5 * l * l), r3(l * l / 4), r3(l * l), r3(3 * l * l)]).map(u2), why: `Hexagonul are 6 triunghiuri echilaterale: 6 · ${r3(l * l / 4)} = ${r3(1.5 * l * l)}.`, t: { area: 'ABCDEF' } }][k];
+  } },
+  { id: 'g-diagonale', cat: 'Patrulatere și cerc', name: 'Dreptunghi și romb', make() {
+    const [a, b, c] = pick(TRI.slice(0, 4));
+    return R(0, 1) ? { ask: `ABCD este dreptunghi, cu AB = ${b} cm și BC = ${a} cm. Diagonala BD are lungimea:`, fig: { p: { A: [0, 0], B: [b, 0], C: [b, a], D: [0, a] }, s: ['AB', 'BC', 'CD', 'DA', 'BD'], right: ['DAB'], len: [['AB', cm(b)]] }, opts: va(c, [a + b, 2 * c, b + 1], cm), why: `Triunghiul ABD este dreptunghic: BD² = ${b}² + ${a}² = ${c}².`, t: { dist: 'BD' } }
+      : { ask: `ABCD este romb, cu diagonalele AC = ${2 * b} cm și BD = ${2 * a} cm. Latura AB are lungimea:`, fig: { p: { A: [-b, 0], B: [0, -a], C: [b, 0], D: [0, a], O: [0, 0] }, s: ['AB', 'BC', 'CD', 'DA', 'AC', 'BD'], right: ['COD'], at: { O: [-.8, .9] } }, opts: va(c, [a + b, 2 * c, b + 1], cm), why: `Diagonalele se înjumătățesc și sunt perpendiculare: AB² = ${b}² + ${a}² = ${c}².`, t: { dist: 'AB' } };
+  } },
+  { id: 'g-disc', cat: 'Patrulatere și cerc', name: 'Lungimea cercului și aria discului', make() {
+    const r = R(2, 9), k = R(0, 2), L = x => `${N(x)}π cm`, S = x => `${N(x)}π cm²`;
+    return [{ ask: `Un cerc are raza de ${r} cm. Lungimea cercului este:`, opts: va(2 * r, [r, r * r, 4 * r], L), why: `Lungimea este 2πr = 2 · ${r}π.`, t: { f: () => 2 * PI2 * r } }, { ask: `Un disc are raza de ${r} cm. Aria discului este:`, opts: va(r * r, [2 * r, r, 4 * r], S), why: `Aria este πr² = ${r}²π.`, t: { f: () => PI2 * r * r } }, { ask: `Un cerc are lungimea de ${2 * r}π cm. Raza cercului este:`, opts: va(r, [2 * r, r / 2, r * r], cm), why: `2πr = ${2 * r}π, deci r = ${r}.`, t: { ok: (x, q, ev) => Math.abs(2 * PI2 * ev(x) - 2 * r * Math.PI) < 1e-6 } }][k];
+  } },
+  { id: 'g-tangenta', cat: 'Patrulatere și cerc', name: 'Tangenta la cerc', make() {
+    let [r, x, d] = pick(TRI.slice(0, 4)); if (R(0, 1) && d < 14) [r, x] = [x, r];
+    return { ask: `PA este tangentă în A la cercul cu centrul O și raza de ${r} cm, iar OP = ${d} cm. Lungimea lui PA este:`, fig: { p: { O: [0, 0], P: [d, 0], A: [r * r / d, r * x / d] }, s: ['OP', 'PA', 'OA'], circle: ['O', r], right: ['OAP'], at: { O: [-.9, .4] } }, opts: va(x, [d - r, d + r, d], cm), why: `Raza OA e perpendiculară pe tangentă. Din Pitagora: PA² = ${d}² − ${r}² = ${x}².`, t: { dist: 'PA' } };
+  } },
+  { id: 'g-poligon', cat: 'Patrulatere și cerc', name: 'Unghiurile poligoanelor', make() {
+    const [n, s] = pick([[5, 'pentagon'], [6, 'hexagon'], [8, 'octogon'], [4, 'patrulater']]), v = 180 - 360 / n;
+    if (n === 4) { const a = 5 * R(14, 20), b = 5 * R(14, 20), c = 5 * R(12, 18), d = 360 - a - b - c; return { ask: `Într-un patrulater convex, trei unghiuri au ${a}°, ${b}° și ${c}°. Al patrulea are:`, opts: va(d, [180 - c, 360 - a - b, 90], gr), why: `Suma unghiurilor unui patrulater convex este 360°.`, t: { f: () => { for (let x = 1; ; x++) if (a + b + c + x === 2 * 180) return x; } } }; }
+    return { ask: `Fiecare unghi al unui ${s} regulat are măsura de:`, opts: va(v, [360 / n, 90, 180 - 180 / n, v + 15], gr), why: `Suma unghiurilor este (${n} − 2) · 180° = ${(n - 2) * 180}°, iar ${(n - 2) * 180}° : ${n} = ${N(v)}°.`, t: { f: () => { const [a, b, c] = [0, 1, 2].map(i => pol(1, 360 * i / n)), u = [a[0] - b[0], a[1] - b[1]], w = [c[0] - b[0], c[1] - b[1]]; return Math.acos((u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)) * 180 / Math.PI; } } };
+  } },
+  { id: 'g-rotunde', cat: 'Geometrie în spațiu', name: 'Cilindru, con, sferă', make() {
+    const r = R(2, 6), h = 3 * R(1, 4), v3 = x => `${N(x)}π cm³`, v2 = x => `${N(x)}π cm²`, [a, b, c] = pick(TRI.slice(0, 4)), q = 3 * R(1, 2);
+    return pick([
+      { ask: `Un cilindru are raza de ${r} cm și înălțimea de ${h} cm. Volumul este:`, opts: va(r * r * h, [2 * r * h, r * h, r * r * h / 3], v3), why: `Aria bazei ori înălțimea: π · ${r}² · ${h}.`, t: { f: () => rot(() => r, h) } },
+      { ask: `Un con are raza de ${r} cm și înălțimea de ${h} cm. Volumul este:`, opts: va(r * r * h / 3, [r * r * h, r * h, 2 * r * h], v3), why: `O treime din cilindru: π · ${r}² · ${h} : 3.`, t: { f: () => rot(x => r * x / h, h) } },
+      { ask: `Un cilindru are raza de ${r} cm și înălțimea de ${h} cm. Aria laterală este:`, opts: va(2 * r * h, [r * h, r * r * h, 2 * r * (r + h)], v2), why: `Desfășurat, este un dreptunghi cu laturile 2πr și h: 2π · ${r} · ${h}.`, t: { f: () => 2 * PI2 * r * h } },
+      { ask: `Un con are raza de ${a} cm și înălțimea de ${b} cm. Generatoarea are lungimea:`, opts: va(c, [a + b, b - a, c + 1], cm), why: `Raza, înălțimea și generatoarea formează un triunghi dreptunghic: ${a}² + ${b}² = ${c}².`, t: { f: () => Math.hypot(a, b) } },
+      { ask: `Un con are raza de ${a} cm și generatoarea de ${c} cm. Aria laterală este:`, opts: va(a * c, [a * a, 2 * a * c, a * b], v2), why: `Aria laterală este πrG = π · ${a} · ${c}.`, t: { f: () => c * c / 2 * (2 * PI2 * a / c) } },
+      { ask: `O sferă are raza de ${q} cm. Volumul este:`, opts: va(4 * q ** 3 / 3, [4 * q * q, q ** 3, 4 * q ** 3], v3), why: `Volumul este 4πr³/3 = 4 · ${q ** 3}π : 3.`, t: { f: () => rot(x => Math.sqrt(q * q - (x - q) ** 2), 2 * q) } },
+      { ask: `O sferă are raza de ${r} cm. Aria este:`, opts: va(4 * r * r, [r * r, 2 * r * r, 4 * r], v2), why: `Aria este 4πr² = 4 · ${r * r}π.`, t: { f: () => { const V = z => rot(x => Math.sqrt(Math.max(0, z * z - (x - z) ** 2)), 2 * z), e = 1e-3; return (V(r + e) - V(r - e)) / (2 * e) - 4 * PI2 * e * e / 3; } } }]);
+  } },
+  { id: 'g-prisme', cat: 'Geometrie în spațiu', name: 'Prisme și piramide', make() {
+    const l = 2 * R(1, 4), h = R(3, 9), [a, b, c] = pick([[3, 4, 5], [6, 8, 10], [5, 12, 13], [4, 3, 5], [8, 6, 10]]), r3 = k => `${k === 1 ? '' : N(k)}√3 cm³`;
+    return pick([
+      { ask: `O prismă dreaptă are baza triunghi echilateral cu latura de ${l} cm și înălțimea de ${h} cm. Volumul este:`, opts: uniq([l * l / 4 * h, l * l * h, l * l / 2 * h, l * h, 3 * l * h].map(r3)), why: `Aria bazei este ${l}²√3/4 = ${l * l / 4 === 1 ? '' : l * l / 4}√3, ori înălțimea ${h}.`, t: { f: () => { const s = 1.5 * l; return Math.sqrt(s * (s - l) ** 3) * h; } } },
+      { ask: `O piramidă patrulateră regulată are latura bazei de ${2 * a} cm și înălțimea de ${b} cm. Apotema piramidei are:`, opts: va(c, [a + b, 2 * a, c + 1], cm), why: `Apotema bazei este ${2 * a} : 2 = ${a}. Din Pitagora: ${a}² + ${b}² = ${c}².`, t: { f: () => Math.hypot(0 - a, 0 - 0, b - 0) } },
+      { ask: `O piramidă patrulateră regulată are latura bazei de ${2 * a} cm și apotema piramidei de ${c} cm. Aria laterală este:`, opts: va(4 * a * c, [2 * a * c, 8 * a * c, 4 * a * a], cm2), why: `Patru triunghiuri cu baza ${2 * a} și înălțimea ${c}: 4 · ${2 * a} · ${c} : 2.`, t: { f: () => { const m = Math.hypot(a, c), s = (2 * a + 2 * m) / 2; return 4 * Math.sqrt(s * (s - 2 * a) * (s - m) ** 2); } } },
+      { ask: `O prismă dreaptă are baza pătrat cu latura de ${l} cm și înălțimea de ${h} cm. Aria laterală este:`, opts: va(4 * l * h, [l * l * h, 2 * l * h, 4 * l * h + 2 * l * l], cm2), why: `Perimetrul bazei ori înălțimea: ${4 * l} · ${h}.`, t: { f: () => l * h + l * h + l * h + l * h } }]);
+  } },
+  { id: 'g-diagonala', cat: 'Geometrie în spațiu', name: 'Diagonala cubului și a paralelipipedului', make() {
+    if (R(0, 1)) { const a = R(2, 9); return { ask: `Un cub are muchia de ${a} cm. Diagonala cubului are lungimea:`, opts: [`${a}√3 cm`, `${a}√2 cm`, `${3 * a} cm`, `${2 * a}√3 cm`], why: `Diagonala cubului este l√3. Cu l√2 ai găsi doar diagonala unei fețe.`, t: { f: () => Math.hypot(a, a, a) } }; }
+    const [a, b, c, d] = pick([[1, 2, 2, 3], [2, 3, 6, 7], [2, 4, 4, 6], [1, 4, 8, 9], [2, 6, 9, 11], [4, 4, 7, 9], [3, 4, 12, 13]]); return { ask: `Un paralelipiped dreptunghic are dimensiunile ${a} cm, ${b} cm și ${c} cm. Diagonala are lungimea:`, opts: va(d, [a + b + c, d * d, d + 1], cm), why: `d² = ${a}² + ${b}² + ${c}² = ${d * d} = ${d}².`, t: { f: () => Math.hypot(Math.hypot(a, b), c) } };
+  } },
+  { id: 'g-plan', cat: 'Geometrie în spațiu', name: 'Dreaptă și plan în cub', make() {
+    if (R(0, 1)) { const [d, pl, v] = pick([['AB′', 'ABC', 45], ['AD′', 'ABC', 45], ['AA′', 'ABC', 90], ['A′B′', 'ABC', 0], ['AB', 'BCC′', 90], ['AC', 'BCC′', 45], ['BC′', 'ABC', 45], ['AC', 'BDD′', 90]]);
+      return { ask: `ABCDA′B′C′D′ este cub. Unghiul dintre dreapta ${d} și planul (${pl}) are măsura:`, fig: cubFig([d]), opts: uniq([v, 45, 90, 60, 30]).map(gr), why: v === 90 ? 'Dreapta este perpendiculară pe plan.' : v ? 'Unghiul se ia între dreaptă și proiecția ei pe plan. Diagonala unui pătrat face 45° cu latura.' : 'Dreapta este paralelă cu planul, deci unghiul este 0°.', t: { lp: [d, pl] } }; }
+    const a = 2 * R(2, 6), [P, pl, f, y] = pick([['A′', 'ABC', a, 'Distanța este muchia AA′, perpendiculară pe plan.'], ['A', 'BCC′', a, 'Distanța este muchia AB, perpendiculară pe plan.'], ['A', 'BDD′', 0, `AC e perpendiculară pe plan, deci distanța este jumătate din diagonala AC = ${a}√2.`]]);
+    return { ask: `ABCDA′B′C′D′ este cub cu muchia de ${a} cm. Distanța de la punctul ${P} la planul (${pl}) este:`, fig: cubFig([]), opts: (f ? [`${a}`, `${a}√2`, `${a / 2}√2`, `${a / 2}`] : [`${a / 2}√2`, `${a}√2`, `${a}`, `${a / 2}`]).map(x => x + ' cm'), why: y, t: { dp: [P, pl, a] } };
+  } },
+  { id: 'e-statistica', cat: 'Date și diagrame', name: 'Mediană, mod, amplitudine', make() {
+    const s = new Set(); while (s.size < 4) s.add(R(3, 15)); const u = [...s], d = pick(u), l = [...u, d].sort(() => Math.random() - .5), z = [...l].sort((a, b) => a - b), k = R(0, 2), med = z[2], am = z[4] - z[0];
+    return { ask: `${['Mediana', 'Modul', 'Amplitudinea'][k]} setului de date este:`, math: l.join('; '), opts: va([med, d, am][k], [...[med, d, am], l[2], z[4]].filter(x => x !== [med, d, am][k])), why: [`Ordonezi datele: ${z.join(', ')}. Mediana e valoarea din mijloc, ${med}.`, `Modul este valoarea care apare cel mai des: ${d}, de două ori.`, `Amplitudinea este cea mai mare valoare minus cea mai mică: ${z[4]} − ${z[0]}.`][k],
+      t: { ok: (x, q) => { const a = q.math.split('; ').map(Number), v = +x.replace('−', '-'); return k === 0 ? a.includes(v) && a.filter(y => y < v).length <= 2 && a.filter(y => y > v).length <= 2 : k === 1 ? a.filter(y => y === v).length === 2 : v === Math.max(...a.flatMap(x => a.map(y => x - y))); } } };
+  } },
+  { id: 'e-rapoarte', cat: 'Procente și proporții', name: 'Șir de rapoarte egale', make() {
+    const [a, b] = pick([[2, 3], [3, 4], [2, 5], [3, 5], [4, 5]]), k = R(2, 7), S = (a + b) * k, w = R(0, 1);
+    return { ask: `Dacă x + y = ${S}, atunci ${w ? 'x' : 'y'} este:`, math: `x/${a} = y/${b}`, opts: va(w ? a * k : b * k, [w ? b * k : a * k, S / 2, k].filter(Number.isInteger)), why: `Fiecare raport este (x + y)/(${a} + ${b}) = ${S}/${a + b} = ${k}. Deci x = ${a * k}, y = ${b * k}.`, t: { f: () => { for (let x = 0; x <= S; x++) if (x * b === (S - x) * a) return w ? x : S - x; } } };
+  } },
+  { id: 'g-trunchi', cat: 'Geometrie în spațiu', name: 'Trunchiul de con', make() {
+    const r = R(1, 3), d = R(1, 3), B = r + d, h = 3 * R(1, 3), V = h / 3 * (B * B + r * r + B * r), v3 = x => `${N(x)}π cm³`;
+    return { ask: `Un trunchi de con are razele de ${B} cm și ${r} cm și înălțimea de ${h} cm. Volumul este:`, opts: va(V, [3 * V, h / 3 * (B * B + r * r), h * B * r], v3), why: `V = πh(R² + r² + Rr)/3 = π · ${h} · (${B * B} + ${r * r} + ${B * r}) : 3.`, t: { f: () => rot(x => B - d * x / h, h) } };
   } },
 ];

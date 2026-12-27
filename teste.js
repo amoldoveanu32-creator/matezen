@@ -2,9 +2,10 @@
 import { TYPES as BAC } from './intrebari.js';
 import { TYPES8 } from './clasa8.js';
 import { ANALIZA } from './analiza.js';
+import { BAC2 } from './bac.js';
 import { SUP, SUPN, close, formula, isFormula } from './formule.js';
 import { split } from './desen.js';
-const TYPES = [...BAC, ...ANALIZA, ...TYPES8];
+const TYPES = [...BAC, ...ANALIZA, ...BAC2, ...TYPES8];
 const RUNS = 600;
 // Un mic evaluator, ca testul să citească exact textul văzut de elev.
 const plain = s => { // frac{a}{b}, √{a}, e^{x}, x², cos²x → scriere cu paranteze
@@ -76,7 +77,14 @@ function analiza(q) {
 function good(q) {
 
    const { t, opts: o } = q, all = f => o.map(f), an = analiza(q); if (an) return an;
-  if ('num' in t) return all(x => near(ev(x.replace(/^x = /, '')), ev(t.num)));
+  if (t.f) { const v = t.f(q, ev); return all(x => near(ev(x), v)); }
+  if (t.ok) return all(x => !!t.ok(x, q, ev));
+  if (t.iv) return all(x => inGrid('x ∈ ' + x, t.iv));
+  if (t.z) { const [a, b] = t.z(); return all(x => { const r = ev(x, { i: 0 }); return near(a, r) && near(b, ev(x, { i: 1 }) - r); }); }
+  if (t.lp || t.dp) { const [d, s] = t.lp || t.dp, [a, b, c] = split(s).map(n => CUB[n]), u = minus(b, a), w = minus(c, a), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.sqrt(dot(n, n));
+    if (t.dp) return all(x => near(ev(x), Math.abs(dot(minus(CUB[d], a), n)) / l * t.dp[2])); const [p, r] = split(d).map(n => CUB[n]), v = minus(r, p), e = Math.asin(Math.min(1, Math.abs(dot(v, n)) / l / Math.sqrt(dot(v, v)))) * 180 / Math.PI; return all(x => Math.abs(ev(x) - e) < 1e-5); }
+  if ('num' in t)
+ return all(x => near(ev(x.replace(/^x = /, '')), ev(t.num)));
   if (t.det) return all(x => near(ev(x), det(t.det)));
   if (t.same) return all(x => PTS.every(p => near(ev(x, p), ev(t.same, p))));
   if (t.root) return all(x => near(ev(t.root, { x: ev(x) }), 0));
