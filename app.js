@@ -31,6 +31,13 @@ if (!EXAMS[D.mod] && Object.keys(D.t).length) D.mod = 'bac'; // cine a început 
 if (EXAMS[D.mod]) use(D.mod);
 const sound = k => { if (D.snd !== 0) play(k); }; // D.snd: 0 = oprite; D.muz: 1 = pornită
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { $('#warn').hidden = false; } };
+// Instalarea: unde rulează pagina și butonul oferit de Chrome (doar pe Android și pe calculator).
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const inApp = /musical_ly|Bytedance|TikTok|trill|Instagram|FBAN|FBAV|Snapchat/i.test(UA); // browserul din altă aplicație
+let offer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; });
+addEventListener('appinstalled', () => { offer = null; if ($('.menu [data-act=progress]')) home(); });
 let run = null, calmTimer; // run: { ids, loop, queue: [{ id, again }], now, q, picked, right, total, wrong }
 
 const plural = (n, one, more) => n === 1 ? one : `${n} ${n >= 20 && (n % 100 === 0 || n % 100 >= 20) ? 'de ' : ''}${more}`;
@@ -39,24 +46,33 @@ const today = () => D.days[dayKey()] || 0;
 const show = html => { clearTimeout(calmTimer); view.innerHTML = html; scrollTo(0, 0); };
 const head = title => `<div class="top"><button class="link" data-act="home">Înapoi</button></div><h1 class="title">${title}</h1>`;
 
+const outside = () => inApp ? `<div class="note"><b>Deschide în ${IOS ? 'Safari' : 'Chrome'}, ca să ți se salveze progresul.</b><span>Apasă pe cele trei puncte sau pe săgeata din colț, apoi alege deschiderea în browser.</span></div>` : '';
 function home() {
   run = null;
-  if (!D.mod) return show(`<div class="stack home welcome">${face('calm')}<h1>Bun venit la Matezen</h1>
+  if (!D.mod) return show(`<div class="stack home welcome">${outside()}${face('calm')}<h1>Bun venit la Matezen</h1>
     <p>Exerciții scurte, fără foaie. Ce greșești revine până nu mai greșești.</p><h2>Pentru ce te pregătești?</h2>${examButtons()}
     <p class="dim small">Gratis și fără cont. Progresul rămâne pe telefonul tău.</p></div>`);
   const day = dayKey(), n = streak(D.days, day), did = today(), due = ORDER.filter(i => D.t[i]?.due && D.t[i].due <= day).length, bad = mistakes().length, seen = Object.keys(D.t).length;
-  show(`<div class="stack home">${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : seen ? 'Bine ai revenit.' : 'Începem?'}</h1>
+  show(`<div class="stack home">${outside()}${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : seen ? 'Bine ai revenit.' : 'Începem?'}</h1>
     <p>${did ? `${plural(did, 'O întrebare', 'întrebări')} azi` : due ? `Azi ${due === 1 ? 'revine' : 'revin'} ${plural(due, 'un tip de întrebare', 'tipuri de întrebări')}` : 'O întrebare durează sub 30 de secunde'}${n > 1 ? `, ${n} zile la rând` : ''}.</p>
     <button class="btn" data-act="start">${did ? 'Continuă' : 'Începe'}</button>
     <div class="audio"><button data-act="music" aria-pressed="${!!D.muz}">Muzică: <b>${D.muz ? 'pornită' : 'oprită'}</b></button><button data-act="sounds" aria-pressed="${D.snd !== 0}">Sunete: <b>${D.snd !== 0 ? 'pornite' : 'oprite'}</b></button></div>
     <nav class="menu"><button data-act="chapters"><b>Alege un capitol</b><span class="dim small">Exersezi doar ce vrei tu</span></button>
     <button data-act="mistakes" ${bad ? '' : 'disabled'}><b>Greșelile mele</b><span class="dim small">${bad ? plural(bad, 'Un tip de reluat', 'tipuri de reluat') : 'Nimic de reluat acum'}</span></button>
     <button data-act="progress"><b>Progresul meu</b><span class="dim small">${plural(ORDER.filter(i => D.t[i]?.s >= DONE).length, 'Un tip învățat', 'tipuri învățate')} din ${ORDER.length}</span></button>
-    <button data-act="exams"><b>${EXAMS[D.mod].name}</b><span class="dim small">${EXAMS[D.mod].info}. Apasă ca să schimbi examenul</span></button></nav></div>`);
+    <button data-act="exams"><b>${EXAMS[D.mod].name}</b><span class="dim small">${EXAMS[D.mod].info}. Apasă ca să schimbi examenul</span></button>${installed() ? '' : `
+    <button data-act="install"><b>Pune Matezen pe ecran</b><span class="dim small">Se deschide ca o aplicație, și fără internet</span></button>`}</nav></div>`);
 }
 const examButtons = () => `<nav class="menu">${Object.entries(EXAMS).reverse().map(([k, e]) => `<button data-act="exam" data-k="${k}"><b>${e.name}</b><span class="dim small">${e.info}</span></button>`).join('')}</nav>`;
 const exams = () => show(`${head('Alege examenul')}${examButtons()}<p class="dim small">Progresul la celălalt examen se păstrează.</p>`);
 function exam(mod) { const isNew = !D.mod; use(mod); save(); isNew ? enter(() => start()) : leave(); }
+const steps = (title, list) => `<section><h2>${title}</h2><ol>${list.map(s => `<li>${s}</li>`).join('')}</ol></section>`;
+function install() {
+  const ios = steps('Pe iPhone, în Safari', ['Apasă <b>Partajați</b>, pătratul cu săgeată în sus. Dacă nu-l vezi, deschide întâi meniul paginii, de lângă adresă.', 'Derulează și alege <b>Adăugați la ecranul principal</b>.', 'Apasă <b>Adăugați</b>.'])
+    + '<p class="small">Pe iPhone, aplicația de pe ecran nu preia progresul din Safari. Pune-o de la început și exersează doar din ea.</p>';
+  const android = steps('Pe Android, în Chrome', ['Apasă pe cele <b>trei puncte</b> din dreapta adresei.', 'Alege <b>Instalează și creează o comandă rapidă</b>.', 'Apasă <b>Instalează</b>.']);
+  show(`${head('Pune Matezen pe ecran')}<div class="stack">${outside()}${offer ? '<button class="btn" data-act="offer">Instalează acum</button>' : ''}${IOS ? ios : /Android/.test(UA) ? android : ios + android}</div>`);
+}
 const bar = g => `<div class="bar"><i style="width:${Math.round(100 * g.reduce((a, i) => a + Math.min(D.t[i]?.s || 0, DONE), 0) / (g.length * DONE))}%"></i></div>`;
 const learned = g => `<span class="dim small">${g.filter(i => D.t[i]?.s >= DONE).length} din ${g.length} ${g.length === 1 ? 'învățat' : 'învățate'}</span>`;
 function chapters() {
@@ -124,7 +140,7 @@ const acts = {
   music: b => { D.muz = flip(b) ? 1 : 0; b.querySelector('b').textContent = D.muz ? 'pornită' : 'oprită'; D.muz ? musicOn() : musicOff(); save(); },
   sounds: b => { D.snd = flip(b) ? 1 : 0; b.querySelector('b').textContent = D.snd ? 'pornite' : 'oprite'; sound('corect'); save(); },
   home: leave, next, stop: finish, pick: b => choosePick(Number(b.dataset.k)),
-  start: () => enter(() => start()), exams: () => enter(exams), exam: b => exam(b.dataset.k), chapters: () => enter(chapters), progress: () => enter(progress),
+  start: () => enter(() => start()), install: () => enter(install), offer: async () => { const o = offer; offer = null; await o?.prompt(); }, exams: () => enter(exams), exam: b => exam(b.dataset.k), chapters: () => enter(chapters), progress: () => enter(progress),
   chapter: b => start(groups[Number(b.dataset.k)]), mistakes: () => enter(() => start(mistakes(), false)),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (D.muz && b.dataset.act !== 'music') musicOn(); if (b.dataset.act !== 'pick' && b.dataset.act !== 'sounds') sound('apasa'); acts[b.dataset.act](b); });
