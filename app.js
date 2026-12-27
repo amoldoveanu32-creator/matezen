@@ -56,7 +56,7 @@ function home() {
   show(`<div class="stack home">${outside()}${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : seen ? 'Bine ai revenit.' : 'Începem?'}</h1>
     <p>${did ? `${plural(did, 'O întrebare', 'întrebări')} azi` : due ? `Azi ${due === 1 ? 'revine' : 'revin'} ${plural(due, 'un tip de întrebare', 'tipuri de întrebări')}` : 'O întrebare durează sub 30 de secunde'}${n > 1 ? `, ${n} zile la rând` : ''}.</p>
     <button class="btn" data-act="start">${did ? 'Continuă' : 'Începe'}</button>
-    <div class="audio"><button data-act="music" aria-pressed="${!!D.muz}">Muzică: <b>${D.muz ? 'pornită' : 'oprită'}</b></button><button data-act="sounds" aria-pressed="${D.snd !== 0}">Sunete: <b>${D.snd !== 0 ? 'pornite' : 'oprite'}</b></button></div>
+    <div class="audio"><button data-act="music" aria-pressed="${!!D.muz}">Muzică: <b>${D.muz ? 'pornită' : 'oprită'}</b></button><button data-act="sounds" aria-pressed="${D.snd !== 0}">Sunete: <b>${D.snd !== 0 ? 'pornite' : 'oprite'}</b></button></div><p class="dim small">Nu se aude? Dă volumul tare și scoate telefonul de pe silențios.</p>
     <nav class="menu"><button data-act="chapters"><b>Alege un capitol</b><span class="dim small">Exersezi doar ce vrei tu</span></button>
     <button data-act="mistakes" ${bad ? '' : 'disabled'}><b>Greșelile mele</b><span class="dim small">${bad ? plural(bad, 'Un tip de reluat', 'tipuri de reluat') : 'Nimic de reluat acum'}</span></button>
     <button data-act="progress"><b>Progresul meu</b><span class="dim small">${plural(ORDER.filter(i => D.t[i]?.s >= DONE).length, 'Un tip învățat', 'tipuri învățate')} din ${ORDER.length}</span></button>
