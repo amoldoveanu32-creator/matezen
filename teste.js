@@ -1,12 +1,19 @@
 // Recalculează fiecare răspuns pe altă cale. Deschide teste.html în browser.
 import { TYPES as BAC } from './intrebari.js';
 import { TYPES8 } from './clasa8.js';
+import { ANALIZA } from './analiza.js';
+import { SUP, SUPN, close, formula, isFormula } from './formule.js';
 import { split } from './desen.js';
-const TYPES = [...BAC, ...TYPES8];
+const TYPES = [...BAC, ...ANALIZA, ...TYPES8];
 const RUNS = 600;
 // Un mic evaluator, ca testul să citească exact textul văzut de elev.
+const plain = s => { // frac{a}{b}, √{a}, e^{x}, x², cos²x → scriere cu paranteze
+  let i; while ((i = s.indexOf('frac{')) >= 0) { const a = close(s, i + 4), b = close(s, a + 1); s = `${s.slice(0, i)}((${s.slice(i + 5, a)})/(${s.slice(a + 2, b)}))${s.slice(b + 1)}`; }
+  return s.replace(/\{/g, '(').replace(/\}/g, ')').replace(/(sin|cos)²x/g, '(($1(x))²)').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ˣⁿ]+/g, m => `^(${[...m].map(c => SUPN[SUP.indexOf(c)]).join('')})`).replace(/\^\^/g, '^');
+};
 export function ev(src, V = {}) {
-  const s = src.replace(/ ?(de lei|lei|cm[²³]?|°)$/, '').replace(/(\d),(?=\d)/g, '$1.').replace(/−/g, '-').replace(/·/g, '*').replace(/:/g, '/').replace(/\*\*/g, '^').replace(/sin²a/g, 'S').replace(/²/g, '^2').replace(/³/g, '^3').replace(/Math\.sqrt|√/g, 'Q').replace(/\s/g, ''); let i = 0;
+
+  const s = plain(src.replace(/ ?(de lei|lei|cm[²³]?|°)$/, '').replace(/sin²a/g, 'S')).replace(/(\d),(?=\d)/g, '$1.').replace(/−/g, '-').replace(/·/g, '*').replace(/:/g, '/').replace(/\*\*/g, '^').replace(/Math\.sqrt|√/g, 'Q').replace(/\s/g, ''); let i = 0;
   const E = () => { let v = T(); while (s[i] === '+' || s[i] === '-') { const o = s[i++], w = T(); v = o === '+' ? v + w : v - w; } return v; };
   const T = () => { let v = U(); while (i < s.length && !')+-'.includes(s[i])) { if (s[i] === '*') { i++; v *= U(); } else if (s[i] === '/') { i++; v /= U(); } else v *= W(); } return v; };
   const U = () => s[i] === '-' ? (i++, -U()) : s[i] === '+' ? (i++, U()) : W();
@@ -15,7 +22,10 @@ export function ev(src, V = {}) {
     if (c === '(') { i++; const v = E(); if (s[i++] !== ')') throw Error('paranteză: ' + src); return v; }
     if (c === 'Q') { i++; return Math.sqrt(A()); }
     const m = /^\d+(\.\d+)?/.exec(s.slice(i)); if (m) { i += m[0].length; return +m[0]; }
-    if (c in V) { i++; return V[c]; } throw Error(`nu înțeleg „${src}”`); };
+    const f = /^(arctg|sin|cos|tg|ln)/.exec(s.slice(i)); if (f) { i += f[0].length; return { arctg: Math.atan, sin: Math.sin, cos: Math.cos, tg: Math.tan, ln: Math.log }[f[0]](A()); }
+    if (c in V) { i++; return V[c]; }
+    if (c === 'e') { i++; return Math.E; } if (c === 'π') { i++; return Math.PI; }
+ throw Error(`nu înțeleg „${src}”`); };
   const v = E(); if (i < s.length) throw Error('rest: ' + src); return v;
 }
 // „x ∈ (−∞, 2) ∪ {5}” → funcție care spune dacă un număr e soluție; null dacă scrierea nu are sens (ex. x > ±3)
@@ -40,8 +50,32 @@ const inGrid = (o, truth) => { const f = parseSet(o); return !!f && GRID.every(x
 const minus = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), deg = (u, v) => Math.acos(dot(u, v) / Math.sqrt(dot(u, u) * dot(v, v))) * 180 / Math.PI;
 const CUB = Object.fromEntries([['A', 0, 0], ['B', 1, 0], ['C', 1, 1], ['D', 0, 1]].flatMap(([n, x, y]) => [[n, [x, y, 0]], [n + '′', [x, y, 1]]]));
 const frac = s => { const [, i, a, p] = /^(\d+),(\d*)(?:\((\d+)\))?$/.exec(s); const k = 10 ** a.length; return +i + (a ? +a / k : 0) + (p ? +p / (k * (10 ** p.length - 1)) : 0); };
+// Analiza: totul se calculează numeric din formula afișată elevului.
+const close2 = (a, b, tol = 1e-6) => Math.abs(a - b) < tol * (1 + Math.abs(b)), XS = [.7, 1.3, 2.1];
+const slope = (f, x, h = 1e-3) => (8 * (f(x + h) - f(x - h)) - f(x + 2 * h) + f(x - 2 * h)) / (12 * h);
+function simpson(f, a, b, n = 400) { const h = (b - a) / n; let s = f(a) + f(b); for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * f(a + i * h); return s * h / 3; }
+function analiza(q) {
+  const { t, opts: o } = q, all = g => o.map(g), rhs = z => z.split(' = ')[1], fn = s => x => ev(s, { x }), integral = (s, V = {}) => { const [, a, b, g] = /^∫\[(.+?),(.+?)\] (.+) dx$/.exec(s); return simpson(x => ev(g, { ...V, x }), ev(a), ev(b)); };
+  if (t.cont) { const [l, r] = q.sys.map(s => s.split(', dacă')[0]), c = t.cont; return all(a => near(ev(l, { x: c, a: ev(a) }), ev(r, { x: c }))); }
+  if (t.lim) { const [, c, g] = /^lim\[x→(.+?)\] (.+)$/.exec(q.math), f = fn(g), v = c === '∞' ? f(1e7) : (f(ev(c) + 1e-4) + f(ev(c) - 1e-4)) / 2; return all(z => z === '∞' ? v > 1e4 : z === '−∞' ? v < -1e4 : close2(v, ev(z), 1e-5)); }
+  if (t.int) { const v = integral(q.math); return all(z => close2(ev(z), v)); }
+  if (t.sir) { const v = t.sir.reduce((s, n) => s + integral(rhs(q.math), { n }), 0); return all(z => close2(ev(z), v)); }
+  if (t.prim) { const f = fn(q.math.slice(2, -3)); return all(z => XS.every(x => close2(slope(fn(z.replace(' + C', '')), x), f(x)))); }
+  if (!['der', 'panta', 'tang', 'asi', 'mono', 'ext', 'infl', 'arie', 'vol'].some(k => k in t)) return null;
+  const f = fn(rhs(q.math));
+  if (t.der) return all(z => XS.every(x => close2(ev(z, { x }), slope(f, x))));
+  if (t.panta) return all(z => close2(ev(z), slope(f, t.panta)));
+  if (t.tang) return all(z => { const l = fn(rhs(z)); return near(l(t.tang), f(t.tang)) && close2(slope(l, t.tang), slope(f, t.tang)); });
+  if (t.asi) return all(z => t.asi === 'vert' ? z[0] === 'x' && Math.abs(f(ev(rhs(z)) + 1e-7)) > 1e4 : z[0] === 'y' && Math.abs(f(1e6) - ev(rhs(z), { x: 1e6 })) < 1e-3);
+  if (t.mono) return all(z => { const S = parseSet(z), g = GRID.filter(S); return g.length > 1 && g.every(x => f(x) * t.mono >= -1e-9); });
+  if (t.ext) return all(z => { const v = ev(rhs(z)); return [-.01, .01].every(h => (f(v + h) - f(v)) * t.ext > 0); });
+  if (t.infl) return all(z => { const v = ev(z), d = h => f(v + h) - 2 * f(v) + f(v - h); return Math.abs(d(.1)) < 1e-9; });
+  if (t.arie) { const v = simpson(x => Math.abs(f(x)), ...t.arie); return all(z => close2(ev(z), v)); }
+  if (t.vol) { const v = Math.PI * simpson(x => f(x) ** 2, ...t.vol); return all(z => close2(ev(z), v)); }
+}
 function good(q) {
-   const { t, opts: o } = q, all = f => o.map(f);
+
+   const { t, opts: o } = q, all = f => o.map(f), an = analiza(q); if (an) return an;
   if ('num' in t) return all(x => near(ev(x.replace(/^x = /, '')), ev(t.num)));
   if (t.det) return all(x => near(ev(x), det(t.det)));
   if (t.same) return all(x => PTS.every(p => near(ev(x, p), ev(t.same, p))));
@@ -81,6 +115,7 @@ for (const T of TYPES) {
     if (new Set(q.opts).size !== q.opts.length) err.add('variante identice: ' + show);
     if (q.opts.length < 3 || q.opts.length > 4) err.add('număr de variante: ' + show);
     if (/undefined|NaN|null/.test(show + q.why)) err.add('text stricat: ' + show);
+    if (q.math && isFormula(q.math) && new DOMParser().parseFromString(formula(q.math), 'text/html').querySelector('merror')) err.add('formulă stricată: ' + show);
     if (!q.t) { manual.set(T.id + q.ask, `${T.id}: ${show} → ${q.opts[0]}. ${q.why}`); continue; }
     const g = good(q); ver++; if (!g[0]) err.add('RĂSPUNS GREȘIT: ' + show); if (g.slice(1).some(Boolean)) err.add('două variante corecte: ' + show);
   } catch (e) { err.add(e.message); } }

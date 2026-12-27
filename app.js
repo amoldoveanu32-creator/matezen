@@ -1,15 +1,17 @@
 import { TYPES } from './intrebari.js';
 import { TYPES8 } from './clasa8.js';
+import { ANALIZA } from './analiza.js';
+import { formula, isFormula } from './formule.js';
 import { drawing } from './desen.js';
 import { answer, choose, dayKey, streak, DONE } from './plan.js';
 import { face } from './fata.js';
 
 const $ = s => document.querySelector(s), view = $('#view');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const by = Object.fromEntries([...TYPES, ...TYPES8].map(t => [t.id, t]));
+const by = Object.fromEntries([...TYPES, ...ANALIZA, ...TYPES8].map(t => [t.id, t]));
 // Două examene, fiecare cu întrebările și capitolele lui. „first” e ordinea primelor întrebări: ușoare și variate.
 const EXAMS = {
-  bac: { name: 'Bacalaureat', info: 'Clasa a XII-a, mate-info', types: TYPES, first: ['radacini', 'progresie', 'det2', 'expo', 'comb'] },
+  bac: { name: 'Bacalaureat', info: 'Clasa a XII-a, mate-info', types: [...ANALIZA, ...TYPES], first: ['radacini', 'd-polinom', 'det2', 'i-definita', 'comb'] },
   en: { name: 'Evaluarea Națională', info: 'Clasa a VIII-a', types: TYPES8, first: ['e-ordine', 'e-procent', 'g-triunghi', 'e-radical', 'e-functie'] },
 };
 let groups, ORDER;
@@ -80,10 +82,11 @@ function draw() {
   view.innerHTML = `<div class="top"><button class="link" data-act="stop">Termină</button><div class="goal" role="img" aria-label="${n} din ${GOAL} întrebări azi"><i style="width:${Math.min(100, 100 * n / GOAL)}%"></i></div><b class="count" aria-hidden="true">${n < GOAL ? `${n}/${GOAL}` : n}</b></div>
     <div class="stack${q.fig ? ' withfig' : ''}"><div id="face">${face(done && !ok ? 'speriat' : 'calm')}</div>
     <h1 class="ask">${now.again ? 'Încă o dată. ' : ''}${esc(q.ask).replace(/ ([=∥]) /g, '\u00a0$1\u00a0').replace(/(\d) (cm|lei|kg)/g, '$1\u00a0$2')}</h1>
-    ${q.fig ? drawing(q.fig) : ''}${q.math ? `<p class="math">${esc(q.math)}</p>` : ''}${q.sys ? `<div class="sys math">${q.sys.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
+    ${q.fig ? drawing(q.fig) : ''}${q.math ? `<div class="math">${isFormula(q.math) ? formula(q.math) : esc(q.math)}</div>` : ''}${q.sys ? `<div class="sys math">${q.sys.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
     ${q.mat ? `<div class="mat math" style="grid-template-columns:repeat(${q.mat[0].length},auto)">${q.mat.flat().map(cell).join('')}</div>` : ''}
     <div class="opts${q.opts.every(o => o.length < 9) ? ' two' : ''}">${q.order.map(k => `<button data-act="pick" data-k="${k}" ${done ? 'disabled' : ''} class="${!done ? '' : k === 0 ? 'right' : k === picked ? 'wrong' : 'off'}">${done && (k === 0 || k === picked) ? `<b aria-hidden="true">${k === 0 ? '✓' : '✗'}</b>` : ''}<span>${esc(q.opts[k])}</span></button>`).join('')}</div>
     <div id="fb" aria-live="polite">${done ? `<p><b>${ok ? 'Corect.' : 'Nu-i nimic, revine.'}</b> ${esc(q.why)}</p>${n === GOAL ? `<p class="reached"><b>${GOAL} întrebări azi, obiectiv atins.</b> Poți continua cât vrei.</p>` : ''}<button class="btn" data-act="next">Mai departe</button>` : ''}</div></div>`;
+  const m = $('.math math'); if (m) { const max = view.clientWidth - 36; const real = m.lastElementChild.getBoundingClientRect().right - m.firstElementChild.getBoundingClientRect().left; if (real > max) m.style.fontSize = `${1.1 * max / real}em`; }
   clearTimeout(calmTimer); // se sperie, apoi se liniștește cât citești explicația
   if (done && !ok) calmTimer = setTimeout(() => { if ($('#face')) $('#face').innerHTML = face('calm'); }, 2500);
 }
