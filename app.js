@@ -1,19 +1,30 @@
 import { TYPES } from './intrebari.js';
+import { TYPES8 } from './clasa8.js';
+import { drawing } from './desen.js';
 import { answer, choose, dayKey, streak, DONE } from './plan.js';
 import { face } from './fata.js';
 
 const $ = s => document.querySelector(s), view = $('#view');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const by = Object.fromEntries(TYPES.map(t => [t.id, t]));
-const groups = [...new Set(TYPES.map(t => t.cat))].map(c => TYPES.filter(t => t.cat === c).map(t => t.id));
-// Ordinea tipurilor noi: primele cinci sunt fixe și variate, apoi câte unul din fiecare capitol.
-const FIRST = ['radacini', 'progresie', 'det2', 'expo', 'comb'], ORDER = [...FIRST];
-for (let i = 0; i < TYPES.length; i++) for (const g of groups) if (g[i] && !ORDER.includes(g[i])) ORDER.push(g[i]);
+const by = Object.fromEntries([...TYPES, ...TYPES8].map(t => [t.id, t]));
+// Două examene, fiecare cu întrebările și capitolele lui. „first” e ordinea primelor întrebări: ușoare și variate.
+const EXAMS = {
+  bac: { name: 'Bacalaureat', info: 'Clasa a XII-a, mate-info', types: TYPES, first: ['radacini', 'progresie', 'det2', 'expo', 'comb'] },
+  en: { name: 'Evaluarea Națională', info: 'Clasa a VIII-a', types: TYPES8, first: ['e-ordine', 'e-procent', 'g-triunghi', 'e-radical', 'e-functie'] },
+};
+let groups, ORDER;
+function use(mod) { // ordinea tipurilor noi: primele cinci, apoi câte unul din fiecare capitol
+  D.mod = mod; const { types, first } = EXAMS[mod]; ORDER = [...first];
+  groups = [...new Set(types.map(t => t.cat))].map(c => types.filter(t => t.cat === c).map(t => t.id));
+  for (let i = 0; i < types.length; i++) for (const g of groups) if (g[i] && !ORDER.includes(g[i])) ORDER.push(g[i]);
+}
 const GOAL = 10, BACK = 3; // obiectivul zilei; după câte întrebări revine o greșeală
 
 const KEY = 'matezen';
 let D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch { /* se ia de la zero */ }
 D = { t: {}, days: {}, ...(D || {}) };
+if (!EXAMS[D.mod] && Object.keys(D.t).length) D.mod = 'bac'; // cine a început înainte să existe alegerea
+if (EXAMS[D.mod]) use(D.mod);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { $('#warn').hidden = false; } };
 let run = null, calmTimer; // run: { ids, loop, queue: [{ id, again }], now, q, picked, right, total, wrong }
 
@@ -25,17 +36,21 @@ const head = title => `<div class="top"><button class="link" data-act="home">În
 
 function home() {
   run = null;
-  if (!Object.keys(D.t).length) return show(`<div class="stack home welcome">${face('calm')}<h1>Bun venit la Matezen</h1>
-    <p>Exerciții scurte pentru bac, fără foaie. Ce greșești revine până nu mai greșești.</p>
-    <button class="btn" data-act="start">Începe</button><p class="dim small">Gratis și fără cont. Progresul rămâne pe telefonul tău.</p></div>`);
-  const day = dayKey(), n = streak(D.days, day), did = today(), due = ORDER.filter(i => D.t[i]?.due && D.t[i].due <= day).length, bad = mistakes().length;
-  show(`<div class="stack home">${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : 'Bine ai revenit.'}</h1>
+  if (!D.mod) return show(`<div class="stack home welcome">${face('calm')}<h1>Bun venit la Matezen</h1>
+    <p>Exerciții scurte, fără foaie. Ce greșești revine până nu mai greșești.</p><h2>Pentru ce te pregătești?</h2>${examButtons()}
+    <p class="dim small">Gratis și fără cont. Progresul rămâne pe telefonul tău.</p></div>`);
+  const day = dayKey(), n = streak(D.days, day), did = today(), due = ORDER.filter(i => D.t[i]?.due && D.t[i].due <= day).length, bad = mistakes().length, seen = Object.keys(D.t).length;
+  show(`<div class="stack home">${face('calm')}<h1>${did >= GOAL ? 'Obiectivul de azi e gata.' : did ? 'Continuăm?' : seen ? 'Bine ai revenit.' : 'Începem?'}</h1>
     <p>${did ? `${plural(did, 'O întrebare', 'întrebări')} azi` : due ? `Azi ${due === 1 ? 'revine' : 'revin'} ${plural(due, 'un tip de întrebare', 'tipuri de întrebări')}` : 'O întrebare durează sub 30 de secunde'}${n > 1 ? `, ${n} zile la rând` : ''}.</p>
     <button class="btn" data-act="start">${did ? 'Continuă' : 'Începe'}</button>
     <nav class="menu"><button data-act="chapters"><b>Alege un capitol</b><span class="dim small">Exersezi doar ce vrei tu</span></button>
     <button data-act="mistakes" ${bad ? '' : 'disabled'}><b>Greșelile mele</b><span class="dim small">${bad ? plural(bad, 'Un tip de reluat', 'tipuri de reluat') : 'Nimic de reluat acum'}</span></button>
-    <button data-act="progress"><b>Progresul meu</b><span class="dim small">${plural(ORDER.filter(i => D.t[i]?.s >= DONE).length, 'Un tip învățat', 'tipuri învățate')} din ${ORDER.length}</span></button></nav></div>`);
+    <button data-act="progress"><b>Progresul meu</b><span class="dim small">${plural(ORDER.filter(i => D.t[i]?.s >= DONE).length, 'Un tip învățat', 'tipuri învățate')} din ${ORDER.length}</span></button>
+    <button data-act="exams"><b>${EXAMS[D.mod].name}</b><span class="dim small">${EXAMS[D.mod].info}. Apasă ca să schimbi examenul</span></button></nav></div>`);
 }
+const examButtons = () => `<nav class="menu">${Object.entries(EXAMS).reverse().map(([k, e]) => `<button data-act="exam" data-k="${k}"><b>${e.name}</b><span class="dim small">${e.info}</span></button>`).join('')}</nav>`;
+const exams = () => show(`${head('Alege examenul')}${examButtons()}<p class="dim small">Progresul la celălalt examen se păstrează.</p>`);
+function exam(mod) { const isNew = !D.mod; use(mod); save(); isNew ? enter(() => start()) : leave(); }
 const bar = g => `<div class="bar"><i style="width:${Math.round(100 * g.reduce((a, i) => a + Math.min(D.t[i]?.s || 0, DONE), 0) / (g.length * DONE))}%"></i></div>`;
 const learned = g => `<span class="dim small">${g.filter(i => D.t[i]?.s >= DONE).length} din ${g.length} ${g.length === 1 ? 'învățat' : 'învățate'}</span>`;
 function chapters() {
@@ -63,11 +78,11 @@ function next() {
 function draw() {
   const { q, picked, now } = run, done = picked !== null, ok = picked === 0, n = today(), cell = c => `<span>${esc(c)}</span>`;
   view.innerHTML = `<div class="top"><button class="link" data-act="stop">Termină</button><div class="goal" role="img" aria-label="${n} din ${GOAL} întrebări azi"><i style="width:${Math.min(100, 100 * n / GOAL)}%"></i></div><b class="count" aria-hidden="true">${n < GOAL ? `${n}/${GOAL}` : n}</b></div>
-    <div class="stack"><div id="face">${face(done && !ok ? 'speriat' : 'calm')}</div>
-    <h1 class="ask">${now.again ? 'Încă o dată. ' : ''}${esc(q.ask)}</h1>
-    ${q.math ? `<p class="math">${esc(q.math)}</p>` : ''}${q.sys ? `<div class="sys math">${q.sys.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
+    <div class="stack${q.fig ? ' withfig' : ''}"><div id="face">${face(done && !ok ? 'speriat' : 'calm')}</div>
+    <h1 class="ask">${now.again ? 'Încă o dată. ' : ''}${esc(q.ask).replace(/ ([=∥]) /g, '\u00a0$1\u00a0').replace(/(\d) (cm|lei|kg)/g, '$1\u00a0$2')}</h1>
+    ${q.fig ? drawing(q.fig) : ''}${q.math ? `<p class="math">${esc(q.math)}</p>` : ''}${q.sys ? `<div class="sys math">${q.sys.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
     ${q.mat ? `<div class="mat math" style="grid-template-columns:repeat(${q.mat[0].length},auto)">${q.mat.flat().map(cell).join('')}</div>` : ''}
-    <div class="opts">${q.order.map(k => `<button data-act="pick" data-k="${k}" ${done ? 'disabled' : ''} class="${!done ? '' : k === 0 ? 'right' : k === picked ? 'wrong' : 'off'}">${done && (k === 0 || k === picked) ? `<b aria-hidden="true">${k === 0 ? '✓' : '✗'}</b>` : ''}<span>${esc(q.opts[k])}</span></button>`).join('')}</div>
+    <div class="opts${q.opts.every(o => o.length < 9) ? ' two' : ''}">${q.order.map(k => `<button data-act="pick" data-k="${k}" ${done ? 'disabled' : ''} class="${!done ? '' : k === 0 ? 'right' : k === picked ? 'wrong' : 'off'}">${done && (k === 0 || k === picked) ? `<b aria-hidden="true">${k === 0 ? '✓' : '✗'}</b>` : ''}<span>${esc(q.opts[k])}</span></button>`).join('')}</div>
     <div id="fb" aria-live="polite">${done ? `<p><b>${ok ? 'Corect.' : 'Nu-i nimic, revine.'}</b> ${esc(q.why)}</p>${n === GOAL ? `<p class="reached"><b>${GOAL} întrebări azi, obiectiv atins.</b> Poți continua cât vrei.</p>` : ''}<button class="btn" data-act="next">Mai departe</button>` : ''}</div></div>`;
   clearTimeout(calmTimer); // se sperie, apoi se liniștește cât citești explicația
   if (done && !ok) calmTimer = setTimeout(() => { if ($('#face')) $('#face').innerHTML = face('calm'); }, 2500);
@@ -97,7 +112,7 @@ const leave = () => history.state?.in ? history.back() : home();
 addEventListener('popstate', home);
 const acts = {
   home: leave, next, stop: finish, pick: b => choosePick(Number(b.dataset.k)),
-  start: () => enter(() => start()), chapters: () => enter(chapters), progress: () => enter(progress),
+  start: () => enter(() => start()), exams: () => enter(exams), exam: b => exam(b.dataset.k), chapters: () => enter(chapters), progress: () => enter(progress),
   chapter: b => start(groups[Number(b.dataset.k)]), mistakes: () => enter(() => start(mistakes(), false)),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b); });

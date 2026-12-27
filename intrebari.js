@@ -1,10 +1,10 @@
 // Fiecare tip face o întrebare nouă, cu alte numere. opts[0] e răspunsul corect; restul sunt greșeli tipice.
 // „t” spune testelor cum să verifice răspunsul pe altă cale; aplicația nu îl folosește.
-const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-const pick = a => a[R(0, a.length - 1)];
-const nz = (a, b) => { let n; do n = R(a, b); while (!n); return n; };
-const N = n => String(n).replace('-', '−');
-const P = n => n < 0 ? `(${N(n)})` : String(n);
+export const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+export const pick = a => a[R(0, a.length - 1)];
+export const nz = (a, b) => { let n; do n = R(a, b); while (!n); return n; };
+export const N = n => String(n).replace("-", "−").replace(".", ",");
+export const P = n => n < 0 ? `(${N(n)})` : String(n);
 // sum([[2,'x'],[-1,'y'],[3,'']]) → „2x − y + 3”
 export function sum(ts) {
   const out = ts.filter(t => t[0]).map(([c, v], i) => {
@@ -13,12 +13,12 @@ export function sum(ts) {
   }).join(' ');
   return out || '0';
 }
-const nums = (c, ...w) => { // variante numerice, completate cu valori apropiate
+export const nums = (c, ...w) => { // variante numerice, completate cu valori apropiate
   const s = [...new Set([c, ...w])];
   for (const d of [1, -1, 2, -2, 3]) if (s.length < 4 && !s.includes(c + d)) s.push(c + d);
   return s.slice(0, 4).map(N);
 };
-const set = a => `{${a.map(N).join(', ')}}`;
+export const set = a => `{${a.map(N).join(', ')}}`;
 const det2 = (a, b, c, d) => a * d - b * c;
 
 export const TYPES = [
